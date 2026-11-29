@@ -163,9 +163,7 @@ def fit_logit(formula: str, d: pd.DataFrame, title: str) -> str:
         params, bse = pd.Series(b, X.columns), pd.Series(se, X.columns)
         pvals = pd.Series(2 * stats.norm.sf(np.abs(b / se)), X.columns)
         fit = "Firth fit (pseudo-R² not reported)"
-    out = [f"### {title}
-", f"Estimation: {method}. {fit}. Max VIF = {max_vif(formula, d):.2f}.
-",
+    out = [f"### {title}\n", f"Estimation: {method}. {fit}. Max VIF = {max_vif(formula, d):.2f}.\n",
            "| Term | OR | 95% CI | p |", "|---|---|---|---|"]
     for term in params.index:
         if term == "Intercept":
