@@ -34,3 +34,18 @@ butex.edu.bd,yoursite.come,reject,TEMPLATE PLACEHOLDER left on official site - o
 siu.edu.bd,abc.xyz,reject,TEMPLATE PLACEHOLDER left on official site - observation
 aaub.edu.bd,vaticanhilltours.com,reject,UNRELATED third-party domain on official site (possible injected link) - observation to verify
 neub.edu.bd,ytcvn.com,reject,UNRELATED third-party domain on official site (possible injected link) - observation to verify
+icicibank.com,icici.bank.in,accept,bank's .bank.in domain (RBI-mandated protected namespace)
+axisbank.com,axis.bank.in,accept,bank's .bank.in domain (RBI-mandated protected namespace)
+ubldigital.com,ubl.com.pk,accept,bank's own domain
+combank.lk,combank.net,accept,bank's own domain
+dfcc.lk,dfccbank.com,accept,bank's own domain
+globalimebank.com,gibl.com.np,accept,bank's own domain
+globalimebank.com,giblbank.com,accept,bank's own domain
+rbi.org.in,xyz.com,reject,placeholder
+du.ac.in,mail.com,reject,placeholder / free mail
+bankalhabib.com,sbp.org.pk,reject,regulator linked on page
+uaf.edu.pk,pern.onmicrosoft.com,reject,Microsoft tenant of the national research network (provider, not the university's domain)
+axisbank.com,ltfs.com,reject,another company
+nicasiabank.com,delete.delete.com,reject,placeholder
+nabilbank.com,gmail.com.np,reject,placeholder / typo of free mail
+nabilbank.com,test.com,reject,placeholder
