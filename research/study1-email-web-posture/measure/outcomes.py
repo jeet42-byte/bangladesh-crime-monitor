@@ -160,6 +160,33 @@ def web_vars(w: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Hosting (protocol 5.3)
+# ---------------------------------------------------------------------------
+CDN_OR_CLOUD_ASNS = {"13335": "Cloudflare", "20940": "Akamai", "16625": "Akamai", "54113": "Fastly",
+                     "16509": "Amazon", "14618": "Amazon", "15169": "Google", "396982": "Google",
+                     "8075": "Microsoft", "8068": "Microsoft", "24940": "Hetzner", "63949": "Akamai/Linode",
+                     "14061": "DigitalOcean", "16276": "OVH", "47583": "Hostinger", "46606": "Unified Layer",
+                     "26496": "GoDaddy", "398101": "GoDaddy"}
+
+
+def hosting(asn_rec: dict) -> dict:
+    """'ASN | prefix | CC | registry | date' -> network and country."""
+    txt = (asn_rec or {}).get("answers") or []
+    if not txt:
+        return {"host_asn": "", "host_cc": "", "hosting": "unknown"}
+    parts = [x.strip() for x in txt[0].split("|")]
+    asn = parts[0].split()[0] if parts and parts[0] else ""
+    cc = parts[2] if len(parts) > 2 else ""
+    if asn in CDN_OR_CLOUD_ASNS:
+        kind = "cdn_or_global_cloud"
+    elif cc == "BD":
+        kind = "bangladeshi_network"
+    else:
+        kind = "foreign_network"
+    return {"host_asn": asn, "host_cc": cc, "hosting": kind}
+
+
+# ---------------------------------------------------------------------------
 # Scores (protocol 6.2)
 # ---------------------------------------------------------------------------
 def email_score(v: dict) -> int:
@@ -213,7 +240,7 @@ def domain_row(rec: dict) -> dict:
     dom = rec["domain"]
     f = rec["frame_row"]
     v: dict = {"domain": dom}
-    for k in ("institution", "sector", "subtype", "ownership", "analysis_group", "contact_uses_free_mail"):
+    for k in ("institution", "sector", "subtype", "ownership", "analysis_group", "contact_uses_free_mail", "country"):
         v[k] = f.get(k, "")
     web_email = email_vars(rec["dns"], dom)
     mail = rec.get("mail_dns") or {}
@@ -230,6 +257,7 @@ def domain_row(rec: dict) -> dict:
     v["any_domain_spoofable"] = (web_email["spoofable"] or any(c[1]["spoofable"] for c in candidates)
                                  or any(a["spoofable"] for a in alts))
     v.update(web_vars(rec["web"]))
+    v.update(hosting(rec["dns"].get("ASN")))
     v["email_score"] = email_score(v)
     v["web_score"] = web_score(v)
     v["rua"] = ";".join(v["rua"])

@@ -144,6 +144,15 @@ def dns_block(domain: str) -> dict:
         spf = [x for x in block["TXT_apex"]["answers"] if x.lower().startswith("v=spf1")]
         block["SPF_tree"] = spf_includes(r, spf[0]) if len(spf) == 1 else None
         out["by_resolver"][name] = block
+    # Hosting network of the website's first IPv4 address (protocol 5.3):
+    # Team Cymru's public IP-to-ASN service, itself a DNS lookup.
+    ips = [a for a in out["by_resolver"]["cloudflare"]["A"]["answers"] if a.count(".") == 3]
+    if ips:
+        rev = ".".join(reversed(ips[0].split(".")))
+        out["ASN"] = {"ip": ips[0], **query(resolver_for(RESOLVERS["cloudflare"]),
+                                             f"{rev}.origin.asn.cymru.com", "TXT")}
+    else:
+        out["ASN"] = {"ip": None, "status": "no_a_record", "answers": []}
     # DKIM once (cloudflare), fixed selector list -> lower bound
     r = resolver_for(RESOLVERS["cloudflare"])
     found = {}

@@ -69,7 +69,7 @@ A pre-registered, passive census of email-spoofing protection (SPF, DKIM, DMARC)
 - **RQ2:** logistic regression, *spoofable* ~ sector group + ownership + mail provider + domain type + hosting.
   - Odds ratios with 95% CIs.
   - Firth penalised regression if separation occurs.
-  - VIF < 5.
+  - VIF < 5. If any VIF ≥ 5, the main model omits domain type (largely determined by sector), and the full model is reported as a sensitivity analysis.
   - Secondary: linear and ordinal models of the email posture score.
 - **RQ3:** Fisher exact tests, Bangladesh vs each neighbour on matched institutions, with Holm correction.
 - **Missing data:** an item that fails on both resolvers in both rounds is coded unmeasurable and left out of that item's denominator. The counts are reported.

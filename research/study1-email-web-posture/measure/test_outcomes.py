@@ -103,3 +103,11 @@ def test_alternate_domain_counts_only_in_any_domain():
     r = domain_row(rec)
     assert r["email_domain"] == "uni.edu" and not r["spoofable"]
     assert r["any_domain_spoofable"] and r["alt_domains_measured"] == 1
+
+
+def test_hosting():
+    from outcomes import hosting
+    assert hosting({"answers": ["24432 | 103.4.144.0/22 | BD | apnic | 2012-01-01"]})["hosting"] == "bangladeshi_network"
+    assert hosting({"answers": ["13335 | 104.16.0.0/13 | US | arin | 2014-03-28"]})["hosting"] == "cdn_or_global_cloud"
+    assert hosting({"answers": ["9498 | 1.2.3.0/24 | IN | apnic | 2010"]})["hosting"] == "foreign_network"
+    assert hosting({})["hosting"] == "unknown"
