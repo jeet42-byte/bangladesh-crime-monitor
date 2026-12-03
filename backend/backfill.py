@@ -700,12 +700,14 @@ def stage_export(args: argparse.Namespace) -> int:
     sheet = STATE_DIR / "coding_sheet.csv"
     key = STATE_DIR / "model_key.csv"
     write_sheets(sample, sheet, key)
+    from app.research.cyber_workbook import write_workbook
+    write_workbook(sample, STATE_DIR / "coding_workbook.xlsx")  # same items, with drop-downs
 
     counts: Dict[str, int] = {}
     for record in sample:
         counts[str(record.get("language"))] = counts.get(str(record.get("language")), 0) + 1
     logger.info("wrote %d items %s", len(sample), counts)
-    logger.info("give each coder their own copy of %s", sheet)
+    logger.info("give each coder their own copy of %s (or the Excel version, coding_workbook.xlsx)", sheet)
     logger.info("keep %s away from the coders until scoring", key)
     return 0
 
@@ -898,6 +900,86 @@ async def stage_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+#: Bodies shorter than this were captured from client-rendered pages before
+#: the data-script reader existed: a strip of related headlines, not the article.
+THIN_BODY_CHARS = 400
+
+
+async def stage_repair(args: argparse.Namespace) -> int:
+    """Re-fetch gated articles whose stored body is a thin headline strip.
+
+    For each such article: download the snapshot again with the current
+    reader; if the new body is substantially longer, replace it, then re-apply
+    the relevance gate to the new text. Articles that still pass are queued
+    for re-coding (their old coded record is removed); articles that no longer
+    pass are moved to fetch_rejected (they passed only on sidebar headlines).
+    Backups of articles.jsonl and coded.jsonl are written first.
+    --dry-run reports what would change without writing anything.
+    """
+    import shutil
+
+    articles = _read_jsonl(ARTICLES_PATH)
+    thin = [a for a in articles if len(str(a.get("body", ""))) < THIN_BODY_CHARS]
+    if args.outlets:
+        wanted = {s.outlet for s in _select_sources(args.outlets)}
+        thin = [a for a in thin if a["outlet"] in wanted]
+    stamps = {str(c["url"]): c for c in _read_jsonl(CANDIDATES_PATH)}
+    by_outlet = {source.outlet: source for source in ARCHIVE_SOURCES}
+    logger.info("%d of %d gated articles have a body under %d characters",
+                len(thin), len(articles), THIN_BODY_CHARS)
+    if not thin:
+        return 0
+
+    replaced: Dict[str, Dict[str, object]] = {}
+    dropped: Dict[str, str] = {}
+    unchanged = 0
+    async with httpx.AsyncClient(timeout=SNAPSHOT_TIMEOUT, headers={"User-Agent": USER_AGENT},
+                                 follow_redirects=True) as client:
+        semaphore = asyncio.Semaphore(args.concurrency)
+        for a in thin:
+            cand = stamps.get(str(a["url"]))
+            source = by_outlet.get(str(a["outlet"]))
+            if not cand or not source:
+                unchanged += 1
+                continue
+            result = await fetch_snapshot(client, cand, source, semaphore)
+            body = str((result or {}).get("body") or (result or {}).get("partial", {}).get("body") or "")
+            if len(body) < max(THIN_BODY_CHARS, 1.5 * len(str(a.get("body", "")))):
+                unchanged += 1
+                continue
+            title = str((result or {}).get("title") or (result or {}).get("partial", {}).get("title") or a["title"])
+            if TOPIC.gate(f"{title} {body[:250]}"):
+                replaced[str(a["url"])] = {**a, "title": title, "body": body[:6000]}
+            else:
+                dropped[str(a["url"])] = f"not {TOPIC.name}-relevant (after re-fetch of thin body)"
+    logger.info("re-fetched: %d replaced (to re-code), %d dropped (no longer relevant), %d unchanged",
+                len(replaced), len(dropped), unchanged)
+    if args.dry_run or not (replaced or dropped):
+        return 0
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    for path in (ARTICLES_PATH, CODED_PATH):
+        if path.exists():
+            shutil.copy2(path, path.with_name(f"{path.name}.bak-{stamp}"))
+    new_articles = [replaced.get(str(a["url"]), a) for a in articles if str(a["url"]) not in dropped]
+    with ARTICLES_PATH.open("w", encoding="utf-8") as fh:
+        for row in new_articles:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    touched = set(replaced) | set(dropped)
+    coded = _read_jsonl(CODED_PATH)
+    with CODED_PATH.open("w", encoding="utf-8") as fh:
+        for row in coded:
+            if str(row.get("url")) not in touched:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    _append_jsonl(STATE_DIR / "fetch_rejected.jsonl", [{"url": u, "reason": r} for u, r in dropped.items()])
+    _append_jsonl(STATE_DIR / "repair_log.jsonl",
+                  [{"url": u, "action": "replaced", "at": stamp} for u in replaced]
+                  + [{"url": u, "action": "dropped", "at": stamp} for u in dropped])
+    logger.info("backups written (*.bak-%s); run 'extract' to re-code the %d replaced articles",
+                stamp, len(replaced))
+    return 0
+
+
 def stage_codebook() -> int:
     from app.research.cyber_codebook import codebook_markdown
 
@@ -995,7 +1077,7 @@ def build_parser() -> argparse.ArgumentParser:
         "stage",
         choices=[
             "discover", "fetch", "extract", "post", "status",
-            "export", "score", "codebook", "cirt", "analyse", "probe",
+            "export", "score", "codebook", "cirt", "analyse", "probe", "repair",
         ],
     )
     parser.add_argument("--outlets", help="Comma-separated outlet or host filter.")
@@ -1108,6 +1190,8 @@ def main() -> int:
         return stage_status()
     if args.stage == "probe":
         return asyncio.run(stage_probe(args))
+    if args.stage == "repair":
+        return asyncio.run(stage_repair(args))
     if args.stage in ("export", "score", "codebook", "cirt", "analyse"):
         if TOPIC.name != "cyber":
             logger.error("'%s' is for the cyber topic: add --topic cyber.", args.stage)

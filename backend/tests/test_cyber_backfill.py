@@ -161,3 +161,42 @@ def test_off_topic_dated_page_becomes_anchor():
     assert not kept and rejected[0]["reason"] == "not cyber-relevant"
     assert dater.pop_new() == [{"outlet": "Dhaka Post", "url": url, "published": "2021-05-07T00:00:00+00:00"}]
     assert dater.pop_new() == []
+
+
+def test_repair_replaces_thin_bodies_and_drops_irrelevant(tmp_path, monkeypatch):
+    import argparse
+    import asyncio
+    import json
+
+    import backfill
+
+    backfill._use_topic("cyber")
+    monkeypatch.setattr(backfill, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(backfill, "ARTICLES_PATH", tmp_path / "articles.jsonl")
+    monkeypatch.setattr(backfill, "CODED_PATH", tmp_path / "coded.jsonl")
+    monkeypatch.setattr(backfill, "CANDIDATES_PATH", tmp_path / "candidates.jsonl")
+    u_keep, u_drop, u_ok = ("https://www.dhakapost.com/country/1", "https://www.dhakapost.com/country/2",
+                            "https://www.dhakapost.com/country/3")
+    arts = [
+        {"url": u_keep, "outlet": "Dhaka Post", "title": "ফেসবুক আইডি হ্যাক, গ্রেপ্তার ১", "body": "সংক্ষিপ্ত শিরোনাম তালিকা", "published": "2023-01-01T00:00:00+00:00"},
+        {"url": u_drop, "outlet": "Dhaka Post", "title": "ভরা মৌসুমে সবজির দাম চড়া", "body": "ফেসবুকে প্রতারণা শিরোনাম", "published": "2023-01-01T00:00:00+00:00"},
+        {"url": u_ok, "outlet": "Dhaka Post", "title": "ok", "body": "x" * 900, "published": "2023-01-01T00:00:00+00:00"},
+    ]
+    (tmp_path / "articles.jsonl").write_text("\n".join(json.dumps(a, ensure_ascii=False) for a in arts) + "\n", encoding="utf-8")
+    (tmp_path / "coded.jsonl").write_text("\n".join(json.dumps({"url": a["url"]}) for a in arts) + "\n", encoding="utf-8")
+    (tmp_path / "candidates.jsonl").write_text("\n".join(json.dumps({"url": a["url"], "timestamp": "20230101000000", "outlet": "Dhaka Post"}) for a in arts) + "\n", encoding="utf-8")
+
+    async def fake_fetch(client, cand, source, sem):
+        if cand["url"] == u_keep:
+            return {"title": "ফেসবুক আইডি হ্যাক করে প্রতারণা, গ্রেপ্তার ১", "body": "ফেসবুক আইডি হ্যাক করে টাকা দাবি। " * 40}
+        return {"title": "ভরা মৌসুমে সবজির দাম চড়া", "body": "বাজারে সবজির দাম বেড়েছে, ক্রেতারা বিপাকে। " * 40}
+
+    monkeypatch.setattr(backfill, "fetch_snapshot", fake_fetch)
+    args = argparse.Namespace(outlets=None, concurrency=2, dry_run=False)
+    assert asyncio.run(backfill.stage_repair(args)) == 0
+    left = [json.loads(l) for l in (tmp_path / "articles.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {a["url"] for a in left} == {u_keep, u_ok}
+    assert len(next(a for a in left if a["url"] == u_keep)["body"]) > 400
+    coded = [json.loads(l)["url"] for l in (tmp_path / "coded.jsonl").read_text().splitlines()]
+    assert coded == [u_ok]                       # both touched articles leave the coded file
+    assert list(tmp_path.glob("articles.jsonl.bak-*"))

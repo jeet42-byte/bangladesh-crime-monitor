@@ -150,3 +150,28 @@ def test_extract_export_score_end_to_end(tmp_path, monkeypatch):
     assert "| is_cybercrime | all | 29 | 1.00 | 1.00 |" in report
     with (tmp_path / "disagreements.csv").open(encoding="utf-8-sig") as handle:
         assert len(list(csv.DictReader(handle))) == 1
+
+
+def test_workbook_roundtrip(tmp_path):
+    from app.research.cyber_codebook import FIELDS
+    from app.research.cyber_validation import read_coding
+    from app.research.cyber_workbook import write_workbook
+    from openpyxl import load_workbook
+
+    sample = [{"language": "bn", "outlet": "Dhaka Post", "published": "2024-05-01", "url": "u1",
+               "title": "শিরোনাম", "body": "লেখা " * 50},
+              {"language": "en", "outlet": "The Daily Star", "published": "2023-01-02", "url": "u2",
+               "title": "Hacker held", "body": "text " * 50}]
+    path = tmp_path / "coding_workbook.xlsx"
+    write_workbook(sample, path)
+    wb = load_workbook(path)
+    ws = wb["Coding"]
+    header = [c.value for c in ws[1]]
+    col = header.index("is_cybercrime") + 1
+    ws.cell(2, col).value = "yes"
+    ws.cell(3, col).value = "no"
+    assert len(ws.data_validations.dataValidation) == sum(1 for f in FIELDS if f.options)
+    wb.save(path)
+    coding, languages = read_coding(path)
+    assert coding["C0001"]["is_cybercrime"] == "yes" and coding["C0002"]["is_cybercrime"] == "no"
+    assert languages == {"C0001": "bn", "C0002": "en"}

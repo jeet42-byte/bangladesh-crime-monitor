@@ -125,6 +125,10 @@ def write_sheets(
 
 def read_coding(path: Path) -> Tuple[Coding, Dict[str, str]]:
     """item_id -> {field: value}, plus item_id -> language."""
+    if path.suffix.lower() == ".xlsx":
+        # Returned Excel workbook (cyber_workbook.py); same structure as the CSV.
+        from app.research.cyber_workbook import read_workbook
+        return read_workbook(path)
     coding: Coding = {}
     languages: Dict[str, str] = {}
     with path.open(newline="", encoding="utf-8-sig") as handle:
