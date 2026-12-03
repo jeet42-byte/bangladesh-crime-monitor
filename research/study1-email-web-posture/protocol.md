@@ -222,6 +222,13 @@ Every other domain is **spoofable**: no DMARC, `p=none`, `pct` below 100, or an 
 | Ethics | Reported as completed by the author, 27 Nov 2026 | Supervisor's reply / UIU decision **[ATTACH]** |
 | 20% frame check (§10) | Reported as completed by the author, 27 Nov 2026 | Completed `frame_check_20pct.xlsx` with the error rate **[ATTACH; error rate to be filled in from the sheet]** |
 
+## 10c. Registration record
+
+- **OSF registration:** https://osf.io/ma79c, registered **3 Dec 2026, 18:28 (Bangladesh time)**, OSF Preregistration template, embargoed until 30 Jun 2027.
+- **Attached to the registration:** this protocol (v1.0, PDF).
+- **Frame files, measurement and analysis code** were not attached as separate files. Their pre-registration state is fixed by the public git history: commit `d1436d2` (3 Dec 2026, about 17:54 Bangladesh time, before registration) on branch `claude/kind-carson-l4m0vg`. The code-level definitions (`measure/outcomes.py`, `measure/analyse.py`, tests) and the frame files (`frame/*_v1.csv`, `mail_domain_decisions.csv`, `alt_domains.csv`, `excluded_institutions.csv`) at that commit are the registered versions. The `_v2` frame files are regenerated deterministically from them by `frame/add_mail_domains.py`.
+- **Open items, to be added as an OSF registration update:** the written ethics decision (the registration text carries an unfilled placeholder) and the completed 20% frame check.
+
 ## 11. Deviations log
 
 | Date | Change | Reason |
