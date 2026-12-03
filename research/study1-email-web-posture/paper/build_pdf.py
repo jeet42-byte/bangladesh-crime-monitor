@@ -63,7 +63,19 @@ a { color: #1f3a5f; text-decoration: none; }
 .references ul { padding-left: 0; }
 .declarations { font-size: 9.6pt; }
 hr { display: none; }
+figure { margin: 10pt 0 12pt 0; break-inside: avoid; text-align: center; }
+figure img { width: 100%; max-width: 150mm; }
+figcaption { font-size: 8.8pt; text-align: left; margin-top: 4pt; color: #222; }
+p + table, table { break-inside: avoid; }
+p:has(+ table) { break-after: avoid; margin-bottom: 3pt; }
+table + p > em:only-child { font-size: 8.8pt; }
 """
+
+
+def figures(html: str) -> str:
+    """<p><img alt="Figure 1. ..." src=...></p>  ->  <figure> with caption under the image."""
+    return re.sub(r'<p>\s*<img alt="([^"]*)" src="([^"]+)"\s*/?>\s*</p>',
+                  r'<figure><img src="\2"><figcaption>\1</figcaption></figure>', html)
 
 
 def mark(html: str) -> str:
@@ -128,7 +140,7 @@ def build() -> str:
 {f'<div class="kw"><b>Keywords:</b> {kw.strip()}</div>' if kw else ''}</div>
 {''.join(sections)}
 </body></html>"""
-    return mark(page)
+    return mark(figures(page))
 
 
 NODE = r"""

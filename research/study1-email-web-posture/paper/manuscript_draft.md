@@ -1,6 +1,6 @@
 # Can anyone send email as a Bangladeshi bank? A pre-registered passive census of email-authentication and web-transport security in Bangladesh
 
-**Draft 0, 3 Dec 2026: Introduction, Background and Methods.** Results and Discussion follow once Round 1 data are analysed. **[CHECK]** marks facts to verify before submission. **[R]** marks numbers that come from the data.
+**Draft 1, 4 Dec 2026: full draft with Round 1 results.** Round 2 (stability) and the frame-check error rate are still to come. **[CHECK]** marks facts to verify before submission. **[R]** marks numbers still to be filled.
 
 [Author]¹ · ¹ [Affiliation] · ORCID [ ]
 
@@ -8,9 +8,14 @@ Pre-registration: OSF, https://osf.io/ma79c (registered 3 Dec 2026; embargoed un
 
 ---
 
-## Abstract (write last; ≤ 250 words)
+## Abstract (≤ 250 words)
 
-*Background.* … *Methods.* Passive census of SPF, DKIM, DMARC, DNSSEC and HTTPS/TLS configuration for 322 Bangladeshi banks, mobile financial service (MFS) providers, government bodies and universities, plus 104 matched institutions in India, Pakistan, Sri Lanka and Nepal. *Results.* [R] … *Conclusions.* …
+*Background.* Impersonating a trusted sender is the first step in most phishing against bank and mobile-money customers, yet nothing is known about how well Bangladeshi institutions protect their email domains against spoofing. *Methods.* We ran a pre-registered, strictly passive census of SPF, DKIM, DMARC, DNSSEC and HTTPS/TLS configuration for 322 Bangladeshi institutions (banks, mobile financial service providers, ministries, national agencies, public and private universities), plus 104 matched institutions in India, Pakistan, Sri Lanka and Nepal. *Results.* Of 313 domestic institutions, 52% (95% CI 46–57%) had no enforcing DMARC policy and could be spoofed. The share varied sharply by sector:
+- ministries 12% and agencies 13%
+- banks 33% and MFS providers 45%
+- public universities 78% and private universities 81%
+
+In a penalised logistic regression, financial (OR 0.15) and government (OR 0.20) institutions were far less likely to be spoofable than universities. Domains on the government's central mail service were also protected (OR 0.18). Using Google or Microsoft mail did not protect institutions (OR 1.45, n.s.), and ownership did not matter. Seventy per cent of government domains that publish DMARC reporting send it to processors in the United Kingdom or the United States. Bangladesh's matched institutions did not differ significantly from its neighbours. *Conclusions.* Central configuration works: government domains on shared infrastructure are well protected, while universities, and a third of banks, remain open to exact-domain impersonation. Sector regulators can close this gap cheaply.
 
 **Keywords:** email spoofing; DMARC; phishing; internet measurement; Bangladesh; South Asia; cybercrime prevention
 
@@ -154,22 +159,155 @@ Analysis used Python 3 (pandas, SciPy, statsmodels).
 - **Ethics decision:** [UIU decision **CHECK**].
 - **AI-use statement:** see the Declarations section.
 
-## 4. Results *(pending: Round 1)*
-4.1 Frame and data quality · 4.2 RQ1 prevalence by sector · 4.3 RQ2 predictors · 4.4 RQ3 regional benchmark · 4.5 Exploratory: report destinations; robustness
+## 4. Results
 
-## 5. Discussion *(pending)*
-- Key messages per sector.
-- Policy:
-  - a Bangladesh Bank requirement for DMARC `reject` for banks and MFS
-  - a `.gov.bd` default policy via BCC mail
-  - UGC guidance for universities, including ending free webmail for official contact
-  - a protected namespace like `.bank.in`
-- Limitations:
-  - DKIM is a lower bound
-  - a single vantage point; geo-blocking affected web measures only
-  - a point-in-time measurement
-  - a regulator list with errors
-  - association, not causation
+### 4.1 Data
+- **Collection:** Round 1 and the benchmark were measured on 3–4 Dec 2026, after registration.
+- **Coverage:** all 322 Bangladeshi and 104 benchmark institutions were measured.
+- **Resolver agreement:** the two resolvers returned identical DMARC records for every domain.
+- **Mail domains:** 23 domestic institutions were assessed on a separate mail domain, and 4 had an alternate domain measured.
+- **Web reachability:** 308 of 313 domestic websites were reachable over HTTPS, and 5 were unreachable or HTTP-only. Their email outcomes were still measured, because they come from DNS.
+- **Hosting:** the network could not be identified for 109 institutions (34%). These are kept as an "unknown" category in the models, as pre-registered.
+- **Frame check:** the 20% second-person check found an error rate of **[R]**.
+
+### 4.2 RQ1: How many institutions can be spoofed?
+**162 of 313 domestic institutions (52%; 95% CI 46–57%) are spoofable.** They break down as:
+- 92 with no DMARC record
+- 5 with an invalid or duplicate record
+- 60 with a monitoring-only policy (`p=none`)
+- 5 with an enforcing policy applied to less than 100% of mail
+
+The **strict definition** (only `reject` protects) gives 73% (68–78%). The **lenient definition** gives 48% (42–53%). **Counting any of an institution's domains** gives 53% (48–59%).
+
+Spoofability differs sharply by sector (Table 1, Figure 1; χ²(2) = 111.9, *p* < .001). Every pairwise sector-group comparison is significant after Holm correction:
+- **Education vs finance:** OR 7.29
+- **Education vs government:** OR 27.4
+- **Finance vs government:** OR 3.76, *p*adj = .001
+
+**Table 1. Spoofable institutions by sector (domestic, Round 1)**
+
+| Sector | *n* | Spoofable, % (95% CI) | No DMARC | `p=none` | Mean email score (0–10) | Mean web score (0–6) |
+|---|---|---|---|---|---|---|
+| Ministries / divisions | 58 | 12% (6–23) | 3 | 3 | 7.7 | 6.0 |
+| National agencies | 30 | 13% (5–30) | 3 | 1 | 7.0 | 4.4 |
+| Banks (domestic) | 52 | 33% (22–46) | 6 | 7 | 7.2 | 4.0 |
+| MFS / payment providers | 11 | 45% (21–72) | 2 | 3 | 7.0 | 3.7 |
+| Public universities | 49 | 78% (64–87) | 22 | 14 | 5.5 | 3.0 |
+| Private universities | 113 | 81% (72–87) | 56 | 32 | 4.8 | 3.1 |
+| **All domestic** | **313** | **52% (46–57)** | **92** | **60** | **6.1** | **3.9** |
+
+*Foreign banks, reported separately: 2 of 9 spoofable.*
+
+![Figure 1. Share of spoofable institutional domains by sector, with Wilson 95% confidence intervals.](figures/fig1_spoofable_by_sector.png)
+
+**Other controls (Figure 2):**
+- **SPF** is almost universal (284 of 313), but mostly soft-fail: `~all` 214, `-all` 68. Seven domains publish duplicate SPF records, which invalidates SPF.
+- **DKIM** was detected for 30–94% of domains depending on sector. This is a lower bound, because selectors can't be listed passively.
+- **DNSSEC** is nearly absent: 12 of 313 (4%) validate.
+- **MTA-STS** (7) and **TLS-RPT** (10) are rare.
+- **On the web:**
+  - 279 (89%) serve HTTPS with a valid certificate, but only 14 of 30 national agencies (47%) do.
+  - 65 (21%) still accept TLS 1.0 or 1.1, including 42 of 113 private universities (37%).
+  - HSTS is present on every ministry site but on only 10–17% of university sites.
+- **Free webmail:** 23 institutions list Gmail, Yahoo or similar addresses as official contacts, 21 of them universities. Of these 23, 15 are also spoofable.
+
+![Figure 2. Adoption of email and web security controls by sector (% of domains).](figures/fig2_controls_by_sector.png)
+
+### 4.3 RQ2: What predicts spoofability?
+- **Model choice:** as pre-registered, domain type was dropped from the main model because the full model's maximum VIF was 18.0. The main model's maximum VIF was 5.3. The remaining overlap reflects that almost all ministries use the government mail service.
+- **Estimation:** maximum likelihood showed separation, so the models were fitted with Firth's penalised likelihood.
+
+**Table 2. Penalised logistic regression of *spoofable* (domestic, *n* = 313)**
+
+| Predictor (reference) | OR | 95% CI | *p* |
+|---|---|---|---|
+| Finance (vs education) | 0.15 | 0.08–0.31 | < .001 |
+| Government (vs education) | 0.20 | 0.05–0.73 | .015 |
+| Private (vs public) | 1.41 | 0.65–3.03 | .38 |
+| Bangladeshi or government mail (vs self-hosted) | 0.18 | 0.04–0.88 | .034 |
+| Google / Microsoft (vs self-hosted) | 1.45 | 0.68–3.09 | .34 |
+| Other foreign provider (vs self-hosted) | 1.15 | 0.36–3.70 | .82 |
+| No mail service (vs self-hosted) | 3.52 | 0.57–21.7 | .18 |
+| CDN / global cloud hosting (vs Bangladeshi network) | 0.54 | 0.22–1.35 | .19 |
+| Other foreign hosting (vs Bangladeshi network) | 0.85 | 0.30–2.35 | .75 |
+| Hosting unknown (vs Bangladeshi network) | 0.89 | 0.41–1.91 | .76 |
+
+*Mixed / state-owned ownership (n = 2) is omitted from the table: OR 0.43, CI 0.01–21.2.*
+
+**Results for each hypothesis:**
+- **H1 is supported.** Finance institutions are far less likely to be spoofable than universities: 35% vs 80% raw, adjusted OR 0.15.
+- **H2 is not supported. The coefficient points the opposite way.** Domains on Google or Microsoft mail are no better protected than self-hosted mail (OR 1.45, *p* = .34). In fact, 116 of the 162 institutions using these providers are spoofable. Most are universities on Google Workspace with no DMARC record.
+  - In contrast, the **government's central mail service** (operated for `.gov.bd` domains) is strongly protective: only 5 of 72 domains on it are spoofable (OR 0.18).
+- **H3 is not supported.** Within universities, private 81% vs public 78% (OR 1.20, *p* = .68). Within finance, private 37% vs public 27% (OR 1.54, *p* = .73).
+
+**Sensitivity analyses:**
+- In the full model (with domain type), the finance effect is unchanged (OR 0.12). The government effect is absorbed by the `.gov.bd` domain type, as expected from their collinearity.
+- A linear model of the email posture score with the same predictors explains 32% of its variance.
+
+### 4.4 RQ3: Regional benchmark
+On matched institutions (central bank, 10 largest banks, 5 ministries, 10 leading universities; *n* = 26 each), the spoofable shares are:
+- Bangladesh 27% (14–46%)
+- India 23%
+- Pakistan 31%
+- Nepal 50%
+- Sri Lanka 54%
+
+None of the Bangladesh comparisons is significant after Holm correction (all *p*adj ≥ .36).
+
+**For H4** (central bank plus top banks): Bangladesh 9% (1 of 11) vs India 9%, Pakistan 9%, Nepal 27% and Sri Lanka 27%; regional median 18%. Bangladesh's leading banks are **not worse** than their neighbours'. The data give no support for the expectation behind H4, which was that Bangladesh lags.
+
+### 4.5 Exploratory: where do DMARC reports go? (RQ5)
+**Of the 169 domestic domains that publish DMARC reporting addresses, 81 (48%) send reports outside Bangladesh.**
+- The share is highest in government: **55 of 79 (70%)**.
+  - 42 government domains direct both aggregate and failure reports to a UK-based processor (`inbox.ondmarc.com`).
+  - 12 send them to a US-based processor (`dmp.cisco.com`, Agari infrastructure). This matches the observation of Cesar et al. (2026).
+  - 13 send aggregate reports to the national Bangladesh Computer Council.
+- By contrast, 11 of 50 financial domains and 15 of 40 university domains send reports abroad.
+
+*Round 2 stability analysis: [R].*
+
+## 5. Discussion
+
+### 5.1 Main findings
+Half of Bangladesh's banks, mobile-money providers, government bodies and universities can be impersonated by email. The average hides a three-way split:
+1. **Government is well protected.** Nearly nine in ten ministries and agencies enforce DMARC.
+2. **The financial sector is in the middle.** A third of domestic banks and almost half of MFS and payment providers can still be spoofed, even though they are the brands most often impersonated in fraud ([Paper 2]).
+3. **Universities are almost entirely open.** Four in five can be spoofed. Their exposure is compounded by weak web security (legacy TLS, almost no HSTS) and by official use of free webmail.
+
+### 5.2 Central configuration, not the mail provider, explains protection
+The rejection of H2 is the study's most practical finding.
+- Google and Microsoft provide every tool needed to deploy DMARC, but they **do not switch it on**. Universities on Google Workspace remain spoofable unless their own administrators publish a record.
+- In contrast, almost all ministries share the government's centrally administered mail service, and are protected **because one operator configured DMARC for all of them**.
+- So protection follows **who configures the domain**, not whose servers carry the mail. This is consistent with research showing that centrally managed defaults drive adoption **[CHECK: cite defaults / security-by-default literature]**.
+
+### 5.3 Data sovereignty
+- Most government domains route their DMARC reports to commercial processors in the UK or the US. Failure reports can contain message headers.
+- This confirms, and extends, the pattern Cesar et al. (2026) found for Bangladesh's government namespace: the dominant processor now appears to be UK-based.
+- Whether this is consistent with Bangladesh's data-protection framework is a policy question for BCC and BGD e-GOV CIRT **[CHECK: current data-protection ordinance]**.
+
+### 5.4 Regional position
+Bangladesh's leading banks and ministries are not behind their neighbours'. On the matched institutions, India and Pakistan perform similarly, and Sri Lanka and Nepal somewhat worse, though without statistical significance. Bangladesh's problem is therefore **inside**: it lies in the long tail of banks, MFS providers and universities beyond the leaders.
+
+### 5.5 Recommendations
+1. **Bangladesh Bank:** require DMARC `p=reject` (with SPF and DKIM) for all scheduled banks and licensed MFS/PSPs. Consider a protected namespace, on the model of India's `.bank.in` **[CHECK]**.
+2. **UGC and university IT:** publish a DMARC record (starting with `p=none` monitoring, moving to `reject` within months) and stop using free webmail for official contact.
+3. **BCC / BGD e-GOV CIRT:**
+   - extend the central configuration to the agencies still outside it
+   - fix the agency websites with invalid certificates
+   - review where DMARC reports are sent
+4. **Everyone:** disable TLS 1.0/1.1, enable HSTS, and consider DNSSEC for `.gov.bd`.
+
+### 5.6 Limitations
+- **DKIM is a lower bound.**
+- **A single Bangladeshi vantage point.** Geo-blocking affected some benchmark websites, but not DNS.
+- **Hosting is unknown for a third of institutions.**
+- **A single point in time,** pending Round 2.
+- **The frame depends on regulators' lists,** which contained errors that we corrected.
+- **Associations are not causal.**
+- **Measurement is not exploitation.** A spoofable domain shows exposure, not that spoofing occurred.
+
+### 5.7 Conclusion
+Email spoofing protection in Bangladesh is decided largely by **who configures the domain**. Where one central operator acts, as for government domains, protection is near-universal. Where each institution is left to itself, as for universities and many banks, most remain open. Inexpensive, regulator-led configuration standards could close the gap within months.
 
 ## Declarations
 - **Pre-registration:** https://osf.io/ma79c
